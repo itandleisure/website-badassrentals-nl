@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
-.claude/
+.claude/*
+# Project-skills voor Claude wel in git (geen geheimen erin zetten)
+!.claude/skills/
 # oude, niet meer gebruikte map
 src/assets/img/
 .DS_Store
