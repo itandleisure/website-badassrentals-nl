@@ -26,7 +26,21 @@ Vaste instellingen (gelijk aan het script, anders zijn metingen niet vergelijkba
 
 ## Werkwijze
 
-Kies route A als je op de pc van Frans werkt (Windows, met de inloggegevens als gebruikersvariabelen), anders route B.
+Het script draait elke maandag vanzelf in GitHub Actions (`.github/workflows/rankingcheck.yml`, zie route 0).
+Gebruik route A of B alleen als die run ontbreekt of mislukt is.
+
+### 0. Meting uit de cloud (standaard)
+
+- De metingen staan in de branch `posities-data`: `posities.csv`, `metingen-<datum>.json` en `dag-<datum>.json`.
+  Lees de nieuwste `dag-<datum>.json` met
+  `gh api "repos/itandleisure/website-badassrentals-nl/contents/dag-<datum>.json?ref=posities-data" -H "Accept: application/vnd.github.raw"`
+  (of `git fetch origin posities-data`).
+- Een nieuwe meting starten: `gh api -X POST repos/itandleisure/website-badassrentals-nl/actions/workflows/rankingcheck.yml/dispatches -f ref=main`.
+- Kosten staan in de samenvatting van de run (Actions > Rankingcheck).
+- Daarna: dashboard bijwerken en rapport schrijven zoals hieronder.
+
+Kies anders route A als je op de pc van Frans werkt (Windows, met de inloggegevens als gebruikersvariabelen), anders route B.
+Let op: de DataForSEO-connector (route B) gaf in december 2026 alleen de eerste ~10 resultaten en liep vaak vast op time-outs.
 
 ### A. Script lokaal (voorkeur)
 

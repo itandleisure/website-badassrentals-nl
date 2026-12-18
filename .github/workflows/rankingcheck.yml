@@ -1,0 +1,70 @@
+# Wekelijkse rankingcheck van badassrentals.nl in Google (via DataForSEO), in de cloud.
+#
+# Draait elke maandag rond 07:00 Nederlandse tijd, en met de hand via Actions > Rankingcheck > Run workflow.
+# De metingen komen in de branch "posities-data" (map met posities.csv, metingen-<datum>.json en
+# dag-<datum>.json voor het dashboard). Die branch staat los van main, dus de website wordt er niet door geraakt.
+#
+# Eenmalig in GitHub: Settings > Secrets and variables > Actions > New repository secret:
+#   DATAFORSEO_LOGIN     het API-login van DataForSEO (meestal je e-mailadres)
+#   DATAFORSEO_PASSWORD  het API-wachtwoord van DataForSEO (app.dataforseo.com > API Access, niet je inlogwachtwoord)
+
+name: Rankingcheck
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"  # maandag 06:00 UTC = 07:00 (winter) / 08:00 (zomer) Nederlandse tijd
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Alleen het eerste zoekwoord meten (kosten- en inlogcheck)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rankingcheck
+  cancel-in-progress: false
+
+jobs:
+  meten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Eerdere metingen ophalen (branch posities-data)
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git fetch --depth 1 origin posities-data; then
+            git worktree add posities FETCH_HEAD
+            git -C posities checkout -B posities-data
+          else
+            git worktree add --detach posities
+            git -C posities checkout --orphan posities-data
+            git -C posities rm -rf --quiet .
+          fi
+
+      - name: Posities meten
+        env:
+          DATAFORSEO_LOGIN: ${{ secrets.DATAFORSEO_LOGIN }}
+          DATAFORSEO_PASSWORD: ${{ secrets.DATAFORSEO_PASSWORD }}
+          RANKCHECK_MAP: ${{ github.workspace }}/posities
+        run: python tools/rank_check.py ${{ inputs.test && '--test' || '' }}
+
+      - name: Metingen opslaan
+        if: ${{ !inputs.test }}
+        run: |
+          set -euo pipefail
+          cd posities
+          git add -A
+          git diff --cached --quiet && { echo "Niets nieuws"; exit 0; }
+          git commit -m "Rankingcheck $(date -u +%F)"
+          git push origin posities-data
