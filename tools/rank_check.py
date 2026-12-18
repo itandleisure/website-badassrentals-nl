@@ -9,8 +9,10 @@ Dagelijkse positiecontrole in Google (via DataForSEO) voor badassrentals.nl.
   (Google Nederland, Nederlandstalig). Mobiel, omdat ~85% van de bezoekers mobiel zoekt.
 - Voegt de uitkomst toe aan een CSV (voor Excel) en schrijft de metingen van vandaag als JSON,
   zodat ze in het dashboard gezet kunnen worden.
-- Inloggegevens komen uit de Windows-gebruikersvariabelen DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD.
-  Ze worden nooit getoond of opgeslagen.
+- Inloggegevens komen uit DATAFORSEO_LOGIN / DATAFORSEO_PASSWORD: op de pc als Windows-gebruikersvariabelen,
+  in GitHub Actions als repository-secrets. Ze worden nooit getoond of opgeslagen.
+- Uitvoermap: RANKCHECK_MAP als die gezet is (GitHub Actions), anders C:\\Websites\\badassrentals-posities.
+- Draait elke week automatisch in de cloud: .github/workflows/rankingcheck.yml.
 """
 import base64
 import csv
@@ -44,7 +46,7 @@ ZOEKWOORDEN = [
     "e chopper giethoorn (DE)",
 ]
 LOCATIES = {"DE": (2276, "de")}  # label-suffix -> (location_code, language_code); standaard Nederland/nl
-MAP = Path(r"C:\Websites\badassrentals-posities")
+MAP = Path(os.environ.get("RANKCHECK_MAP") or r"C:\Websites\badassrentals-posities")
 CSV_BESTAND = MAP / "posities.csv"
 API = "https://api.dataforseo.com/v3/serp/google/organic/live/regular"
 
@@ -127,6 +129,15 @@ def main():
         {k: m[k] for k in ("zoekwoord", "positie", "url", "top1")} for m in metingen]}
     (MAP / f"dag-{vandaag}.json").write_text(json.dumps(dag, ensure_ascii=False), encoding="utf-8")
     print(f"\n{len(metingen)} zoekwoorden, kosten ${kosten:.4f}. CSV: {CSV_BESTAND}  JSON: {uit}")
+
+    samenvatting = os.environ.get("GITHUB_STEP_SUMMARY")  # overzicht op de pagina van de GitHub-run
+    if samenvatting:
+        regels = [f"## Posities badassrentals.nl, {vandaag} (mobiel)", "",
+                  "| Zoekwoord | Positie | Pagina | Nummer 1 |", "|---|---|---|---|"]
+        regels += [f"| {m['zoekwoord']} | {m['positie'] or '> 100'} | {m['url']} | {m['top1']} |" for m in metingen]
+        regels += ["", f"Kosten: ${kosten:.4f}"]
+        with open(samenvatting, "a", encoding="utf-8") as f:
+            f.write("\n".join(regels) + "\n")
 
 
 if __name__ == "__main__":
